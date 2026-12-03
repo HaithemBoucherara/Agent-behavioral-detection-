@@ -48,6 +48,29 @@ docker compose down
 ```
 Les secrets de démonstration sont `demo-secret-<agent_id>` (synthétiques). La clé de signature `SECRES_SIGNING_KEY` du compose est une valeur de démo : à remplacer hors laboratoire.
 
+## Agents dynamiques (comportement aléatoire continu)
+`agent_dynamique.py` remplace le scénario figé par un trafic continu : actions normales tirées selon le profil du rôle, quantités aléatoires, délais exponentiels, et rafales d'attaque injectées au hasard (scénarios existants réutilisés).
+- Le rôle vient de la réponse `/session` (registre), le profil de `config/profils_dynamiques.json` (poids, quantités, `delai_moyen`, `taux_attaque`, `evenements_chauffe`).
+- **Chauffe** : chaque action normale au moins une fois puis trafic normal sans attaque, pour que la baseline N3 soit établie avant la première attaque.
+- **Session** renouvelée avant expiration du jeton (1 h) et rouverte si `identity_unverified`.
+- **Vérité terrain** : `logs/verite_terrain-<agent_id>.jsonl` (normal/attaque, décision, findings).
+- Agents du registre : `dyn-credit-agent`, `dyn-assistance-agent`, `dyn-facturation-agent`.
+
+```bash
+SECRES_SIGNING_KEY=dev SECRES_LOG_DIR=logs python server.py &
+SERVER_URL=http://127.0.0.1:8000 AGENT_ID=dyn-credit-agent AGENT_SECRET=demo-secret-dyn-credit-agent \
+  AGENT_START_DELAY=0 DYN_SEED=42 DYN_DELAI_MOYEN=1 python agent_dynamique.py      # Ctrl+C pour arrêter
+python tools/evaluer_detection.py --log-dir logs     # taux de détection / faux positifs par attaque
+docker compose --profile dynamique up --build        # + 3 agents dynamiques (172.28.0.13 à .15)
+```
+Variables : `DYN_SEED`, `DYN_MAX_EVENTS`, `DYN_DURATION` (0 = sans fin), `DYN_DELAI_MOYEN`, `DYN_TAUX_ATTAQUE`, `DYN_VERITE_DIR`, `DYN_VERBOSE=1`.
+
+Mesuré en simulation (horloge simulée, 3 x 1500 événements, 2 graines) : 100 % des rafales détectées, 0,8 % de faux positifs, tous `repeated_payment_api_calls` (somme des quantités d'appels de l'agent facturation qui atteint parfois 10 en 60 s).
+Limite observée : deux attaques N2/N3 du même type à moins de `cooldown_seconds` (60 s) -> la seconde ne produit aucun finding et est `autoriser`.
+
+## Intégration Wazuh
+Les journaux JSON du serveur sont envoyés à un SIEM Wazuh (règles 100100-100150, corrélation par agent) : voir [`wazuh/README.md`](wazuh/README.md).
+
 ## API du serveur
 | Route | Description |
 |---|---|

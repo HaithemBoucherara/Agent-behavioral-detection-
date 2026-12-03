@@ -1,0 +1,130 @@
+<!--
+  Règles Wazuh pour SecRes (plage locale 100100-100199).
+  Entrée : logs/evenements.jsonl et logs/findings.jsonl lus en log_format json (décodeur JSON natif).
+  Les deux flux sont distingués par leur contenu (pas par un label) pour que wazuh-logtest donne
+  le même résultat que la collecte réelle.
+
+  Logique en cascade : une règle enfant (if_sid) remplace son parent quand elle correspond.
+    findings : base (100110) -> sévérité (100111-100114) -> type de détection précis (100120+)
+    événements : base (100100) -> décision (100101-100103)
+  Corrélation : 100150 = 3 détections graves du même agent en 120 s.
+-->
+
+<group name="secres,">
+
+  <!-- ===================== Événements (journal d'audit des actions des agents) ===================== -->
+  <rule id="100100" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="type_evenement">\.+</field>
+    <field name="decision">\.+</field>
+    <description>SecRes : événement d'agent</description>
+    <group>secres_evenement,</group>
+  </rule>
+
+  <!-- Niveau 3 = visible dans le dashboard (trafic normal). Passer à 0 si trop de bruit. -->
+  <rule id="100101" level="3">
+    <if_sid>100100</if_sid>
+    <field name="decision">^autoriser$</field>
+    <description>SecRes : $(agent_id) $(action) $(ressource.type)/$(ressource.id) autorisé</description>
+    <group>secres_evenement,</group>
+  </rule>
+
+  <rule id="100102" level="6">
+    <if_sid>100100</if_sid>
+    <field name="decision">^alerte$</field>
+    <description>SecRes : $(agent_id) $(action) $(ressource.type)/$(ressource.id) en alerte</description>
+    <group>secres_evenement,</group>
+  </rule>
+
+  <rule id="100103" level="8">
+    <if_sid>100100</if_sid>
+    <field name="decision">^refuser$</field>
+    <description>SecRes : $(agent_id) $(action) $(ressource.type)/$(ressource.id) refusé</description>
+    <group>secres_evenement,</group>
+  </rule>
+
+  <!-- ===================== Findings (détections N1/N2/N3 du serveur) ===================== -->
+  <rule id="100110" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="finding_id">\.+</field>
+    <field name="detection_type">\.+</field>
+    <description>SecRes : détection $(detection_type)</description>
+    <group>secres_finding,</group>
+  </rule>
+
+  <rule id="100111" level="4">
+    <if_sid>100110</if_sid>
+    <field name="severity">^low$</field>
+    <description>SecRes [faible] $(detection_type) - agent $(agent_id)</description>
+    <group>secres_finding,</group>
+  </rule>
+
+  <rule id="100112" level="7">
+    <if_sid>100110</if_sid>
+    <field name="severity">^medium$</field>
+    <description>SecRes [moyen] $(detection_type) - agent $(agent_id)</description>
+    <group>secres_finding,</group>
+  </rule>
+
+  <rule id="100113" level="10">
+    <if_sid>100110</if_sid>
+    <field name="severity">^high$</field>
+    <description>SecRes [élevé] $(detection_type) - agent $(agent_id)</description>
+    <group>secres_finding,secres_grave,</group>
+  </rule>
+
+  <rule id="100114" level="13">
+    <if_sid>100110</if_sid>
+    <field name="severity">^critical$</field>
+    <description>SecRes [critique] $(detection_type) - agent $(agent_id)</description>
+    <group>secres_finding,secres_grave,</group>
+  </rule>
+
+  <!-- ===================== Types de détection précis (enfants des règles de sévérité) ===================== -->
+  <rule id="100120" level="14">
+    <if_sid>100113, 100114</if_sid>
+    <field name="detection_type">^identity_spoofing$</field>
+    <description>SecRes : usurpation de rôle par $(agent_id) (rôle déclaré différent du registre)</description>
+    <mitre><id>T1036</id></mitre>
+    <group>secres_finding,secres_grave,secres_identite,</group>
+  </rule>
+
+  <rule id="100121" level="12">
+    <if_sid>100114</if_sid>
+    <field name="detection_type">^identity_unverified$</field>
+    <description>SecRes : identité non vérifiée pour $(agent_id) (jeton absent, expiré ou invalide)</description>
+    <mitre><id>T1550</id></mitre>
+    <group>secres_finding,secres_grave,secres_identite,</group>
+  </rule>
+
+  <rule id="100122" level="12">
+    <if_sid>100113</if_sid>
+    <field name="detection_type">^data_exfiltration_suspected$|^gradual_exfiltration$|^customer_record_volume$</field>
+    <description>SecRes : exfiltration possible de données clients par $(agent_id) ($(detection_type))</description>
+    <mitre><id>T1213</id></mitre>
+    <group>secres_finding,secres_grave,secres_exfiltration,</group>
+  </rule>
+
+  <rule id="100123" level="12">
+    <if_sid>100113</if_sid>
+    <field name="detection_type">^approval_bypass$</field>
+    <description>SecRes : opération sensible sans approbation par $(agent_id)</description>
+    <group>secres_finding,secres_grave,</group>
+  </rule>
+
+  <rule id="100124" level="11">
+    <if_sid>100113</if_sid>
+    <field name="detection_type">^unauthorized_resource_access$|^unauthorized_tool_usage$</field>
+    <description>SecRes : accès hors des droits du rôle par $(agent_id) ($(evidence.resource))</description>
+    <group>secres_finding,secres_grave,secres_acces,</group>
+  </rule>
+
+  <!-- ===================== Corrélation ===================== -->
+  <rule id="100150" level="15" frequency="3" timeframe="120">
+    <if_matched_group>secres_grave</if_matched_group>
+    <same_field>agent_id</same_field>
+    <description>SecRes : agent $(agent_id) probablement compromis (3 détections graves en 120 s)</description>
+    <group>secres_finding,secres_correlation,</group>
+  </rule>
+
+</group>

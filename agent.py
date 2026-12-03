@@ -89,6 +89,7 @@ class AgentClient:
         self.token = None
         self.trace_id = None
         self.last_event_id = ""
+        self.verbose = True  # False : n'affiche pas chaque réponse (mode dynamique)
 
     def open_session(self):
         """Initialisation : authentification auprès du serveur, qui attribue session_id, rôle et jeton."""
@@ -143,7 +144,8 @@ class AgentClient:
                 if status != 200 or decision == "refuser":
                     self.telemetry.mark_failure(call_span, decision)
                     self.telemetry.mark_failure(op_span, decision)
-                print(json.dumps(body, ensure_ascii=False), flush=True)
+                if self.verbose:
+                    print(json.dumps(body, ensure_ascii=False), flush=True)
                 return body
 
     def run(self, events, delay):

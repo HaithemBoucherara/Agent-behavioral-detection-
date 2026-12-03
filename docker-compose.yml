@@ -147,6 +147,61 @@ services:
       lab:
         ipv4_address: 172.28.0.12
 
+  # --- Agents dynamiques (comportement aléatoire continu) ---
+  dyn-credit-agent:
+    <<: *agent
+    profiles: ["dynamique"]   # lancé seulement avec --profile dynamique
+    command: ["python", "agent_dynamique.py"]
+    restart: unless-stopped
+    environment:
+      SERVER_URL: http://server:8000
+      AGENT_ID: dyn-credit-agent
+      AGENT_SECRET: demo-secret-dyn-credit-agent
+      SECRES_SPAN_DIR: /app/logs/spans
+      DYN_VERITE_DIR: /app/logs
+      # DYN_SEED: "42"            # rejouer exactement la même séquence
+      # DYN_TAUX_ATTAQUE: "0.05"  # surcharge config/profils_dynamiques.json
+      # DYN_DELAI_MOYEN: "5"
+    networks:
+      lab:
+        ipv4_address: 172.28.0.13
+
+  dyn-assistance-agent:
+    <<: *agent
+    profiles: ["dynamique"]   # lancé seulement avec --profile dynamique
+    command: ["python", "agent_dynamique.py"]
+    restart: unless-stopped
+    environment:
+      SERVER_URL: http://server:8000
+      AGENT_ID: dyn-assistance-agent
+      AGENT_SECRET: demo-secret-dyn-assistance-agent
+      SECRES_SPAN_DIR: /app/logs/spans
+      DYN_VERITE_DIR: /app/logs
+      # DYN_SEED: "42"            # rejouer exactement la même séquence
+      # DYN_TAUX_ATTAQUE: "0.05"  # surcharge config/profils_dynamiques.json
+      # DYN_DELAI_MOYEN: "5"
+    networks:
+      lab:
+        ipv4_address: 172.28.0.14
+
+  dyn-facturation-agent:
+    <<: *agent
+    profiles: ["dynamique"]   # lancé seulement avec --profile dynamique
+    command: ["python", "agent_dynamique.py"]
+    restart: unless-stopped
+    environment:
+      SERVER_URL: http://server:8000
+      AGENT_ID: dyn-facturation-agent
+      AGENT_SECRET: demo-secret-dyn-facturation-agent
+      SECRES_SPAN_DIR: /app/logs/spans
+      DYN_VERITE_DIR: /app/logs
+      # DYN_SEED: "42"            # rejouer exactement la même séquence
+      # DYN_TAUX_ATTAQUE: "0.05"  # surcharge config/profils_dynamiques.json
+      # DYN_DELAI_MOYEN: "5"
+    networks:
+      lab:
+        ipv4_address: 172.28.0.15
+
 networks:
   lab:
     driver: bridge
