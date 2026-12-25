@@ -1,8 +1,8 @@
 <!--
   Règles Wazuh pour SecRes.
-  Wazuh lit les deux fichiers de logs du serveur (evenements.jsonl et findings.jsonl).
+  Wazuh lit les deux fichiers de logs du serveur evenements.jsonl et findings.jsonl
 
-  100100 à 100103 : actions des agents (autorisée, en alerte, refusée)
+  100100 à 100103 : actions des agents 
   100110 à 100114 : détections du serveur, selon la gravité
   100120 à 100124 : attaques importantes, avec un message plus précis
   100150 : 3 détections graves du même agent en 120 s, il est sûrement compromis
