@@ -1,18 +1,16 @@
 <!--
-  Règles Wazuh pour SecRes (plage locale 100100-100199).
-  Entrée : logs/evenements.jsonl et logs/findings.jsonl lus en log_format json (décodeur JSON natif).
-  Les deux flux sont distingués par leur contenu (pas par un label) pour que wazuh-logtest donne
-  le même résultat que la collecte réelle.
+  Règles Wazuh pour SecRes.
+  Wazuh lit les deux fichiers de logs du serveur (evenements.jsonl et findings.jsonl).
 
-  Logique en cascade : une règle enfant (if_sid) remplace son parent quand elle correspond.
-    findings : base (100110) -> sévérité (100111-100114) -> type de détection précis (100120+)
-    événements : base (100100) -> décision (100101-100103)
-  Corrélation : 100150 = 3 détections graves du même agent en 120 s.
+  100100 à 100103 : actions des agents (autorisée, en alerte, refusée)
+  100110 à 100114 : détections du serveur, selon la gravité
+  100120 à 100124 : attaques importantes, avec un message plus précis
+  100150 : 3 détections graves du même agent en 120 s, il est sûrement compromis
 -->
 
 <group name="secres,">
 
-  <!-- ===================== Événements (journal d'audit des actions des agents) ===================== -->
+  <!-- Événements (journal d'audit des agents) -->
   <rule id="100100" level="0">
     <decoded_as>json</decoded_as>
     <field name="type_evenement">\.+</field>
@@ -43,7 +41,7 @@
     <group>secres_evenement,</group>
   </rule>
 
-  <!-- ===================== Findings (détections N1/N2/N3 du serveur) ===================== -->
+  <!--  (détections N1/N2/N3 du serveur)  -->
   <rule id="100110" level="0">
     <decoded_as>json</decoded_as>
     <field name="finding_id">\.+</field>
@@ -80,7 +78,7 @@
     <group>secres_finding,secres_grave,</group>
   </rule>
 
-  <!-- ===================== Types de détection précis (enfants des règles de sévérité) ===================== -->
+  <!-- Types de détection précis  -->
   <rule id="100120" level="14">
     <if_sid>100113, 100114</if_sid>
     <field name="detection_type">^identity_spoofing$</field>
@@ -119,7 +117,7 @@
     <group>secres_finding,secres_grave,secres_acces,</group>
   </rule>
 
-  <!-- ===================== Corrélation ===================== -->
+  <!-- Corrélation  -->
   <rule id="100150" level="15" frequency="3" timeframe="120">
     <if_matched_group>secres_grave</if_matched_group>
     <same_field>agent_id</same_field>
