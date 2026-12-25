@@ -46,7 +46,7 @@ class DynamicAgent:
         self.stopping = False
         self.stats = {"normal": 0, "attaque": 0, "rafales": 0, "sessions": 0}
 
-    # ------------------------------------------------------------------ session
+    #  session
     def open_session(self):
         body = self.client.open_session()
         role = body["agent_role"]
@@ -62,7 +62,7 @@ class DynamicAgent:
     def _session_needs_renewal(self):
         return self.clock() >= self.expires_at - self.params["renouvellement_session_avant_expiration"]
 
-    # ------------------------------------------------------------------ génération
+   # generatio,n 
     def _build(self, action):
         event = copy.deepcopy(action["evenement"])
         event.setdefault("acteur", {"role": self.role})  # rôle déclaré = rôle réel (comportement honnête)
@@ -84,7 +84,7 @@ class DynamicAgent:
     def _next_delay(self):
         return self.rng.expovariate(1.0 / self.params["delai_moyen"])
 
-    # ------------------------------------------------------------------ envoi
+    
     def _send(self, event, label, phase, attack_name="", burst_id=""):
         if self._session_needs_renewal():
             self.open_session()
@@ -118,7 +118,7 @@ class DynamicAgent:
     def run(self, max_events=0, duration=0):
         self.open_session()
         deadline = self.clock() + duration if duration else 0
-        # 1) chauffe : toutes les actions normales au moins une fois, puis tirage aléatoire, sans attaque
+    
         warmup = list(self.profiles["roles"][self.role]["normal"])
         self.rng.shuffle(warmup)
         while len(warmup) < self.params["evenements_chauffe"]:
