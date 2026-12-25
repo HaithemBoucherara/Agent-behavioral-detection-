@@ -1,24 +1,11 @@
-"""Agent dynamique : comportement aléatoire et continu au lieu d'un scénario figé.
+"""Agent dynamique : il tourne en continu et fait des actions au hasard.
 
-Principe
-- Le rôle n'est pas choisi par l'agent : il est lu dans la réponse de /session (registre du serveur),
-  puis le profil correspondant est chargé depuis config/profils_dynamiques.json.
-- Phase de chauffe : chaque action normale du profil est jouée au moins une fois, puis des actions
-  normales tirées au hasard, sans attaque, jusqu'à 'evenements_chauffe'. Le moteur N3 a ainsi
-  un profil établi (baseline.min_events) qui contient toutes les ressources habituelles.
-- Ensuite, boucle continue : action normale tirée selon les poids, quantité aléatoire, délai
-  exponentiel (arrivées de Poisson). Avec la probabilité 'taux_attaque', une rafale d'attaque est
-  injectée à la place (scénario existant de agent.py ou événements propres).
-- Vérité terrain : chaque envoi est écrit dans logs/verite_terrain-<agent_id>.jsonl (étiquette
-  normal/attaque + décision et findings du serveur), à comparer avec tools/evaluer_detection.py.
-- La session est renouvelée avant expiration du jeton, et rouverte si le serveur répond
-  identity_unverified (jeton expiré ou révoqué).
-
-Variables d'environnement : SERVER_URL, AGENT_ID, AGENT_SECRET, AGENT_START_DELAY,
-DYN_SEED (rejouer la même séquence), DYN_MAX_EVENTS / DYN_DURATION (0 = sans fin),
-DYN_DELAI_MOYEN, DYN_TAUX_ATTAQUE (écrasent le fichier de profils), DYN_VERITE_DIR, DYN_VERBOSE,
-SECRES_CONFIG_DIR, SECRES_SPAN_DIR.
+Au début il fait seulement des actions normales (chauffe).
+Après il continue, et parfois il lance une attaque.
+Tout est noté dans logs/verite_terrain-<agent_id>.jsonl
+Les réglages sont dans config/profils_dynamiques.json
 """
+
 import copy
 import json
 import os
